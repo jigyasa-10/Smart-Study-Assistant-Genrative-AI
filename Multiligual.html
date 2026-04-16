@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Study Assistant</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d0f17;
+      --surface: #151824;
+      --surface2: #1c2033;
+      --border: #252b40;
+      --accent: #6366f1;
+      --accent2: #8b5cf6;
+      --green: #10b981;
+      --red: #ef4444;
+      --orange: #f59e0b;
+      --text: #e2e8f0;
+      --subtext: #64748b;
+      --subtext2: #94a3b8;
+    }
+    .light {
+      --bg: #f0f4ff;
+      --surface: #ffffff;
+      --surface2: #f8faff;
+      --border: #dde3f0;
+      --text: #1e293b;
+      --subtext: #64748b;
+      --subtext2: #94a3b8;
+    }
+    body { font-family: 'Space Grotesk', 'Noto Sans Devanagari', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .glass { background: rgba(21,24,36,0.8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .light .glass { background: rgba(255,255,255,0.85); }
+    .glow { box-shadow: 0 0 30px rgba(99,102,241,0.15); }
+    .accent-glow { box-shadow: 0 4px 20px rgba(99,102,241,0.35); }
+    .badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .fade-up { animation: fadeUp 0.4s ease forwards; }
+    .thinking-dot { animation: pulse-dot 1.2s ease-in-out infinite; }
+    .thinking-dot:nth-child(2) { animation-delay: 0.2s; }
+    .thinking-dot:nth-child(3) { animation-delay: 0.4s; }
+    .shimmer-bg { background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+    .nav-link { transition: all 0.2s ease; border: 1px solid transparent; }
+    .nav-link:hover { border-color: var(--border); background: var(--surface2); }
+    .nav-link.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; border-color: transparent; box-shadow: 0 4px 15px rgba(99,102,241,0.3); }
+    .quiz-btn { transition: all 0.2s ease; border: 2px solid var(--border); }
+    .quiz-btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(99,102,241,0.08); }
+    .quiz-btn.correct { border-color: var(--green) !important; background: rgba(16,185,129,0.12) !important; color: var(--green) !important; }
+    .quiz-btn.wrong { border-color: var(--red) !important; background: rgba(239,68,68,0.1) !important; color: var(--red) !important; }
+    .quiz-btn.reveal { border-color: var(--green) !important; background: rgba(16,185,129,0.06) !important; color: var(--green) !important; }
+    .progress-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.6s ease; }
+    .tag { font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 3px 10px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface2); color: var(--subtext2); display: inline-block; margin: 3px; transition: all 0.2s; }
+    .tag:hover { border-color: var(--accent); color: var(--accent); }
+    .chat-bubble { max-width: 75%; word-break: break-word; white-space: pre-wrap; line-height: 1.6; }
+    input, textarea { outline: none; font-family: inherit; }
+    input:focus, textarea:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+    .stat-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+    .drop-zone { transition: all 0.25s ease; }
+    .drop-zone.over { border-color: var(--accent) !important; background: rgba(99,102,241,0.06) !important; }
+    .sidebar-logo-ring { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 14px; padding: 2px; }
+    .sidebar-logo-inner { background: var(--surface); border-radius: 12px; padding: 10px; }
+    button { cursor: pointer; font-family: inherit; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; border: none; transition: all 0.2s ease; }
+    .btn-primary:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.35); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .btn-ghost { background: var(--surface2); border: 1px solid var(--border); color: var(--subtext2); transition: all 0.2s ease; }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+    .surface-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+    .surface-card2 { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; }
+    .mic-active { animation: pulse-dot 1s ease-in-out infinite; background: rgba(239,68,68,0.15); border-color: var(--red) !important; color: var(--red) !important; }
+  </style>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            accent: '#6366f1',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+/* ============================================================
+   TRANSLATIONS
+============================================================ */
+const T = {
+  en: {
+    appName: "Study.AI",
+    tagline: "Multilingual Tutor",
+    login: "Sign In", signup: "Create Account", logout: "Sign Out",
+    username: "Username", password: "Password",
+    dashboard: "Dashboard", uploadPDF: "PDF Upload",
+    chat: "Ask AI", quiz: "Quiz", progress: "Progress",
+    welcome: "Welcome back", uploadPrompt: "Upload a PDF to begin learning",
+    summarize: "Summarize", generating: "Analyzing document...",
+    askQuestion: "Ask anything about your document...", send: "Send",
+    startVoice: "Voice", stopVoice: "Stop",
+    generateQuiz: "Generate Quiz", submitQuiz: "Submit",
+    score: "Accuracy", sessions: "Quiz Sessions", pdfs: "Docs Analyzed",
+    noPDF: "Please upload a PDF first",
+    summary: "AI Summary", keyTopics: "Key Concepts",
+    nextQuestion: "Next →", quizComplete: "Quiz Complete!",
+    yourScore: "Your Score", tryAgain: "New Quiz",
+    loginError: "Invalid credentials",
+    correct: "Correct!", wrong: "Incorrect!",
+    thinking: "Thinking",
+    dropHere: "Drop your PDF here, or click to browse",
+    maxPages: "Up to 20 pages analyzed",
+    loaded: "Document loaded",
+    noActivity: "No quiz sessions yet. Take a quiz to start tracking!",
+    overall: "Overall Accuracy",
+    totalQ: "Total Questions",
+    correct2: "Correct",
+    streak: "Sessions",
+    viewPDF: "PDF",
+  },
+  hi: {
+    appName: "अध्ययन.AI",
+    tagline: "बहुभाषी शिक्षक",
+    login: "लॉगिन", signup: "खाता बनाएं", logout: "लॉगआउट",
+    username: "उपयोगकर्ता नाम", password: "पासवर्ड",
+    dashboard: "डैशबोर्ड", uploadPDF: "PDF अपलोड",
+    chat: "AI से पूछें", quiz: "प्रश्नोत्तरी", progress: "प्रगति",
+    welcome: "वापस स्वागत है", uploadPrompt: "पढ़ाई शुरू करने के लिए PDF अपलोड करें",
+    summarize: "सारांश", generating: "दस्तावेज़ विश्लेषण हो रहा है...",
+    askQuestion: "दस्तावेज़ के बारे में कुछ भी पूछें...", send: "भेजें",
+    startVoice: "आवाज़", stopVoice: "रोकें",
+    generateQuiz: "प्रश्नोत्तरी बनाएं", submitQuiz: "जमा करें",
+    score: "सटीकता", sessions: "सत्र", pdfs: "दस्तावेज़",
+    noPDF: "कृपया पहले PDF अपलोड करें",
+    summary: "AI सारांश", keyTopics: "मुख्य विषय",
+    nextQuestion: "अगला →", quizComplete: "प्रश्नोत्तरी पूर्ण!",
+    yourScore: "आपका स्कोर", tryAgain: "नई प्रश्नोत्तरी",
+    loginError: "अमान्य प्रमाण-पत्र",
+    correct: "सही!", wrong: "गलत!",
+    thinking: "सोच रहा हूँ",
+    dropHere: "PDF यहाँ खींचें, या क्लिक करें",
+    maxPages: "अधिकतम 20 पृष्ठ",
+    loaded: "दस्तावेज़ लोड हुआ",
+    noActivity: "अभी कोई सत्र नहीं। एक प्रश्नोत्तरी लें!",
+    overall: "समग्र सटीकता",
+    totalQ: "कुल प्रश्न",
+    correct2: "सही उत्तर",
+    streak: "सत्र",
+    viewPDF: "PDF",
+  }
+};
+
+/* ============================================================
+   LOCAL AI ENGINE  (no API, works offline)
+============================================================ */
+const STOPWORDS = new Set([
+  'the','a','an','is','are','was','were','be','been','being','have','has','had',
+  'do','does','did','will','would','could','should','may','might','shall','can',
+  'and','but','or','nor','for','so','yet','as','at','by','in','of','on','to',
+  'up','via','with','from','into','onto','upon','about','above','across','after',
+  'against','along','among','around','before','behind','below','beside','between',
+  'beyond','during','except','inside','near','off','outside','over','past','since',
+  'through','until','without','this','that','these','those','it','its','he','she',
+  'we','they','you','i','me','him','her','us','them','my','your','his','our','their',
+  'what','which','who','how','when','where','why','if','then','than','not','also',
+  'just','more','some','all','any','each','every','both','few','many','much','most',
+]);
+
+const AI = {
+  sentences(text) {
+    return (text.match(/[^.!?\n]{10,}[.!?]+/g) || text.split('\n').filter(l => l.trim().length > 15)).map(s => s.trim());
+  },
+
+  tokens(text) {
+    return (text.toLowerCase().match(/\b[a-z]{3,}\b/g) || []).filter(w => !STOPWORDS.has(w));
+  },
+
+  freq(text) {
+    const f = {};
+    this.tokens(text).forEach(w => f[w] = (f[w]||0)+1);
+    return f;
+  },
+
+  summarize(text, n = 5) {
+    if (!text || text.length < 60) return "Text too short to summarize.";
+    const sents = this.sentences(text).filter(s => s.length > 30 && s.length < 400);
+    if (!sents.length) return text.slice(0, 600) + '...';
+    const f = this.freq(text);
+    const scored = sents.map((s, i) => {
+      const words = this.tokens(s);
+      const tf = words.reduce((acc, w) => acc + (f[w]||0), 0) / Math.max(words.length, 1);
+      const pos = i < 2 ? 4 : i < 5 ? 2 : i > sents.length - 3 ? 1.5 : 0;
+      const len = words.length > 8 && words.length < 40 ? 2 : 0;
+      return { s, score: tf + pos + len, idx: i };
+    });
+    return scored.sort((a,b) => b.score - a.score).slice(0, n).sort((a,b) => a.idx - b.idx).map(x => x.s).join(' ');
+  },
+
+  keyTopics(text, n = 10) {
+    const f = this.freq(text);
+    return Object.entries(f).filter(([w]) => w.length > 4).sort((a,b) => b[1]-a[1]).slice(0, n).map(([w]) => w.charAt(0).toUpperCase()+w.slice(1));
+  },
+
+  answer(q, ctx, lang) {
+    if (!ctx || ctx.length < 20) return lang==='hi'
+      ? "कृपया पहले एक PDF दस्तावेज़ अपलोड करें।"
+      : "Please upload a PDF document first to ask questions.";
+
+    const greets = ['hi','hello','hey','namaste','नमस्ते','हेलो'];
+    if (greets.some(g => q.toLowerCase().includes(g)))
+      return lang==='hi'
+        ? "नमस्ते! 🙏 मैं आपकी अध्ययन सहायक हूँ। अपलोड किए गए दस्तावेज़ के बारे में कोई भी प्रश्न पूछें।"
+        : "Hello! 👋 I'm your AI study assistant. Ask me anything about your uploaded document!";
+
+    const qwords = this.tokens(q).filter(w => w.length > 3);
+    const sents  = this.sentences(ctx).filter(s => s.length > 15);
+    const scored = sents.map(s => {
+      const lower = s.toLowerCase();
+      const hits  = qwords.filter(w => lower.includes(w)).length;
+      return { s, hits };
+    }).filter(x => x.s.length > 10);
+    scored.sort((a,b) => b.hits - a.hits);
+    const rel = scored.slice(0,3).filter(x => x.hits > 0);
+
+    if (!rel.length)
+      return lang==='hi'
+        ? "इस प्रश्न का उत्तर दस्तावेज़ में नहीं मिला। प्रश्न को अलग तरह से पूछें।"
+        : "I couldn't find relevant info for that question. Try rephrasing, or ask about the key topics shown in the PDF tab.";
+
+    const ans = rel.map(x => x.s).join(' ');
+    return lang==='hi' ? `📖 दस्तावेज़ के अनुसार:\n\n${ans}` : `📖 Based on your document:\n\n${ans}`;
+  },
+
+  quiz(text, numQ = 5) {
+    const sents = this.sentences(text).filter(s => s.length > 40 && s.length < 250);
+    const f     = this.freq(text);
+    const terms = Object.entries(f).filter(([w]) => w.length > 4).sort((a,b) => b[1]-a[1]).map(([w]) => w);
+    if (sents.length < 3 || terms.length < 4) return [];
+
+    const qs  = [];
+    const used = new Set();
+
+    for (let i = 0; i < sents.length && qs.length < numQ; i++) {
+      const sent   = sents[i];
+      const words  = this.tokens(sent).filter(w => w.length > 4);
+      const inSent = words.filter(w => terms.slice(0,25).includes(w) && !used.has(w));
+      if (!inSent.length) continue;
+
+      const answer = inSent[0];
+      used.add(answer);
+      const q    = sent.replace(new RegExp(`\\b${answer}\\b`, 'gi'), '______');
+      const dist = terms.filter(w => w !== answer && !words.includes(w)).slice(0, 3);
+      if (dist.length < 3) continue;
+
+      const choices = [answer, ...dist].sort(() => Math.random() - 0.5);
+      qs.push({ q, answer, choices, sent });
+    }
+    return qs;
+  }
+};
+
+/* ============================================================
+   PDF EXTRACTOR
+============================================================ */
+async function extractPDF(file) {
+  const lib = window.pdfjsLib;
+  lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const buf = await file.arrayBuffer();
+  const pdf = await lib.getDocument({ data: buf }).promise;
+  let full  = '';
+  for (let p = 1; p <= Math.min(pdf.numPages, 20); p++) {
+    const page = await pdf.getPage(p);
+    const ct   = await page.getTextContent();
+    full += ct.items.map(i => i.str).join(' ') + '\n';
+  }
+  return full;
+}
+
+/* ============================================================
+   AUTH  (localStorage, no backend)
+============================================================ */
+const Auth = {
+  getAll()  { return JSON.parse(localStorage.getItem('ssa_users') || '{}'); },
+  save(u)   { localStorage.setItem('ssa_users', JSON.stringify(u)); },
+  fresh()   { return { sessions:0, correct:0, total:0, pdfs:0 }; },
+
+  login(u, p) {
+    const db = this.getAll();
+    if (db[u] && db[u].pw === p) { localStorage.setItem('ssa_me', u); return { ok:true, user:{username:u,...db[u]} }; }
+    return { ok:false };
+  },
+  signup(u, p) {
+    const db = this.getAll();
+    if (db[u]) return { ok:false };
+    db[u] = { pw:p, prog: this.fresh() };
+    this.save(db);
+    localStorage.setItem('ssa_me', u);
+    return { ok:true, user:{username:u,...db[u]} };
+  },
+  logout()  { localStorage.removeItem('ssa_me'); },
+  me() {
+    const u = localStorage.getItem('ssa_me');
+    if (!u) return null;
+    const db = this.getAll();
+    return db[u] ? { username:u, ...db[u] } : null;
+  },
+  updateProg(u, prog) {
+    const db = this.getAll();
+    if (!db[u]) return;
+    db[u].prog = prog;
+    this.save(db);
+  }
+};
+
+/* ============================================================
+   ICON COMPONENTS
+============================================================ */
+const Icon = ({ d, size=18, color='currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+
+const Icons = {
+  Dashboard: () => <Icon d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />,
+  PDF:       () => <Icon d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8" />,
+  Chat:      () => <Icon d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />,
+  Quiz:      () => <Icon d="M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" />,
+  Progress:  () => <Icon d="M18 20V10 M12 20V4 M6 20v-6" />,
+  Sun:       () => <Icon d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42 M12 17a5 5 0 100-10 5 5 0 000 10z" />,
+  Moon:      () => <Icon d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />,
+  Mic:       () => <Icon d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2 M12 19v4 M8 23h8" />,
+  Send:      () => <Icon d="M22 2L11 13 M22 2l-7 20-4-9-9-4 20-7z" />,
+  Upload:    () => <Icon d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4 M17 8l-5-5-5 5 M12 3v12" />,
+  Logout:    () => <Icon d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9" />,
+};
+
+/* ============================================================
+   LOGIN
+============================================================ */
+function LoginPage({ onLogin }) {
+  const [mode, setMode]     = useState('login');
+  const [user, setUser]     = useState('');
+  const [pass, setPass]     = useState('');
+  const [err, setErr]       = useState('');
+  const [ok, setOk]         = useState('');
+
+  const submit = () => {
+    setErr(''); setOk('');
+    if (!user.trim() || !pass.trim()) { setErr('Please fill in all fields.'); return; }
+    if (mode === 'login') {
+      const r = Auth.login(user.trim(), pass);
+      if (r.ok) onLogin(r.user); else setErr('Username or password incorrect.');
+    } else {
+      const r = Auth.signup(user.trim(), pass);
+      if (r.ok) { setOk('Account created! Signing in...'); setTimeout(() => onLogin(r.user), 900); }
+      else setErr('Username already taken.');
+    }
+  };
+
+  return (
+    <div style={{background:'var(--bg)', minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', padding:'20px'}}>
+      <div style={{width:'100%', maxWidth:'420px'}}>
+        {/* Logo */}
+        <div style={{textAlign:'center', marginBottom:'40px'}}>
+          <div style={{display:'inline-flex', alignItems:'center', justifyContent:'center', width:'64px', height:'64px', background:'linear-gradient(135deg,#6366f1,#8b5cf6)', borderRadius:'18px', marginBottom:'16px', fontSize:'28px', boxShadow:'0 8px 32px rgba(99,102,241,0.35)'}}>🎓</div>
+          <h1 style={{fontSize:'28px', fontWeight:'700', color:'var(--text)', letterSpacing:'-0.5px'}}>Study<span style={{color:'var(--accent)'}}>.</span>AI</h1>
+          <p style={{color:'var(--subtext)', fontSize:'14px', marginTop:'4px'}}>Multilingual AI-Powered Tutor</p>
+        </div>
+
+        {/* Card */}
+        <div style={{background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'20px', padding:'32px'}}>
+          {/* Toggle */}
+          <div style={{display:'flex', background:'var(--surface2)', borderRadius:'12px', padding:'4px', marginBottom:'24px', border:'1px solid var(--border)'}}>
+            {['login','signup'].map(m => (
+              <button key={m} onClick={() => { setMode(m); setErr(''); setOk(''); }}
+                style={{flex:1, padding:'9px', borderRadius:'9px', fontSize:'14px', fontWeight:'600', transition:'all 0.2s', border:'none',
+                  background: mode===m ? 'linear-gradient(135deg,#6366f1,#8b5cf6)' : 'transparent',
+                  color: mode===m ? 'white' : 'var(--subtext)',
+                  boxShadow: mode===m ? '0 4px 12px rgba(99,102,241,0.3)' : 'none',
+                }}>
+                {m === 'login' ? 'Sign In' : 'Create Account'}
+              </button>
+            ))}
+          </div>
+
+          {err && <div style={{background:'rgba(239,68,68,0.1)', border:'1px solid rgba(239,68,68,0.3)', color:'#f87171', padding:'10px 14px', borderRadius:'10px', fontSize:'13px', marginBottom:'16px'}}>{err}</div>}
+          {ok  && <div style={{background:'rgba(16,185,129,0.1)', border:'1px solid rgba(16,185,129,0.3)', color:'#34d399', padding:'10px 14px', borderRadius:'10px', fontSize:'13px', marginBottom:'16px'}}>{ok}</div>}
+
+          <div style={{display:'flex', flexDirection:'column', gap:'12px'}}>
+            <input value={user} onChange={e=>setUser(e.target.value)} placeholder="Username"
+              style={{background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:'12px', padding:'13px 16px', fontSize:'15px', color:'var(--text)', transition:'all 0.2s'}} />
+            <input value={pass} onChange={e=>setPass(e.target.value)} type="password" placeholder="Password"
+              onKeyDown={e=>e.key==='Enter'&&submit()}
+              style={{background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:'12px', padding:'13px 16px', fontSize:'15px', color:'var(--text)', transition:'all 0.2s'}} />
+            <button onClick={submit} className="btn-primary"
+              style={{padding:'14px', borderRadius:'12px', fontSize:'15px', fontWeight:'600', marginTop:'4px'}}>
+              {mode==='login' ? 'Sign In' : 'Create Account'}
+            </button>
+          </div>
+
+          <p style={{textAlign:'center', fontSize:'12px', color:'var(--subtext)', marginTop:'20px'}}>
+            💡 New user? Click "Create Account" — no email needed
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   SIDEBAR
+============================================================ */
+function Sidebar({ page, setPage, user, onLogout, dark, setDark, lang, setLang, t }) {
+  const nav = [
+    { id:'dashboard', icon:<Icons.Dashboard />, label:t.dashboard },
+    { id:'pdf',       icon:<Icons.PDF />,       label:t.uploadPDF },
+    { id:'chat',      icon:<Icons.Chat />,      label:t.chat },
+    { id:'quiz',      icon:<Icons.Quiz />,      label:t.quiz },
+    { id:'progress',  icon:<Icons.Progress />,  label:t.progress },
+  ];
+  return (
+    <div style={{width:'240px', height:'100vh', background:'var(--surface)', borderRight:'1px solid var(--border)', display:'flex', flexDirection:'column', position:'fixed', left:0, top:0, zIndex:10}}>
+      {/* Brand */}
+      <div style={{padding:'24px 20px 20px', borderBottom:'1px solid var(--border)'}}>
+        <div style={{display:'flex', alignItems:'center', gap:'12px'}}>
+          <div style={{width:'40px', height:'40px', borderRadius:'12px', background:'linear-gradient(135deg,#6366f1,#8b5cf6)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'20px', flexShrink:0}}>🎓</div>
+          <div>
+            <div style={{fontWeight:'700', fontSize:'16px', color:'var(--text)', letterSpacing:'-0.3px'}}>{t.appName}</div>
+            <div style={{fontSize:'11px', color:'var(--subtext)', fontFamily:'JetBrains Mono, monospace'}}>{t.tagline}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Nav */}
+      <nav style={{flex:1, padding:'12px', display:'flex', flexDirection:'column', gap:'4px'}}>
+        {nav.map(item => (
+          <button key={item.id} onClick={() => setPage(item.id)}
+            className={`nav-link ${page===item.id ? 'active' : ''}`}
+            style={{display:'flex', alignItems:'center', gap:'12px', padding:'11px 14px', borderRadius:'12px', fontSize:'14px', fontWeight:'500', width:'100%', textAlign:'left', color: page===item.id ? 'white' : 'var(--subtext2)', background:'transparent'}}>
+            {item.icon}
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      {/* Bottom controls */}
+      <div style={{padding:'12px', borderTop:'1px solid var(--border)', display:'flex', flexDirection:'column', gap:'8px'}}>
+        <div style={{display:'flex', gap:'8px'}}>
+          <button onClick={()=>setDark(!dark)} className="btn-ghost"
+            style={{flex:1, padding:'9px', borderRadius:'10px', fontSize:'12px', fontWeight:'500', display:'flex', alignItems:'center', justifyContent:'center', gap:'6px'}}>
+            {dark ? <Icons.Sun /> : <Icons.Moon />}
+            {dark ? 'Light' : 'Dark'}
+          </button>
+          <button onClick={()=>setLang(lang==='en'?'hi':'en')} className="btn-ghost"
+            style={{flex:1, padding:'9px', borderRadius:'10px', fontSize:'12px', fontWeight:'600'}}>
+            {lang==='en' ? '🇮🇳 हिंदी' : '🇬🇧 EN'}
+          </button>
+        </div>
+        <div style={{display:'flex', alignItems:'center', gap:'10px', padding:'10px 12px', background:'var(--surface2)', borderRadius:'12px', border:'1px solid var(--border)'}}>
+          <div style={{width:'32px', height:'32px', borderRadius:'10px', background:'linear-gradient(135deg,#6366f1,#8b5cf6)', display:'flex', alignItems:'center', justifyContent:'center', color:'white', fontWeight:'700', fontSize:'14px', flexShrink:0}}>
+            {user.username[0].toUpperCase()}
+          </div>
+          <div style={{flex:1, minWidth:0}}>
+            <div style={{fontSize:'13px', fontWeight:'600', color:'var(--text)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>{user.username}</div>
+            <div style={{fontSize:'11px', color:'var(--subtext)'}}>Student</div>
+          </div>
+          <button onClick={onLogout} title="Sign out" style={{background:'transparent', border:'none', color:'var(--subtext)', padding:'4px', display:'flex', alignItems:'center', transition:'color 0.2s'}}
+            onMouseEnter={e=>e.target.style.color='#ef4444'} onMouseLeave={e=>e.target.style.color='var(--subtext)'}>
+            <Icons.Logout />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   DASHBOARD
+============================================================ */
+function Dashboard({ user, pdfText, pdfName, lang, t, setPage }) {
+  const prog = user.prog || { sessions:0, correct:0, total:0, pdfs:0 };
+  const pct  = prog.total > 0 ? Math.round(prog.correct/prog.total*100) : 0;
+
+  const stats = [
+    { icon:'📄', label:t.pdfs,     value:prog.pdfs||0,    color:'#6366f1', bg:'rgba(99,102,241,0.1)' },
+    { icon:'🧩', label:t.sessions, value:prog.sessions||0, color:'#8b5cf6', bg:'rgba(139,92,246,0.1)' },
+    { icon:'✅', label:t.score,    value: prog.total ? pct+'%' : '—',      color:'#10b981', bg:'rgba(16,185,129,0.1)' },
+    { icon:'📚', label:lang==='hi'?'दस्तावेज़':'Documents', value:prog.pdfs||0, color:'#f59e0b', bg:'rgba(245,158,11,0.1)' },
+  ];
+
+  return (
+    <div style={{padding:'40px 36px', animation:'fadeUp 0.4s ease'}}>
+      <div style={{marginBottom:'32px'}}>
+        <h2 style={{fontSize:'28px', fontWeight:'700', color:'var(--text)', letterSpacing:'-0.5px'}}>{t.welcome}, {user.username} 👋</h2>
+        <p style={{color:'var(--subtext)', marginTop:'6px', fontSize:'15px'}}>
+          {pdfText ? `📄 ${pdfName} — ${lang==='hi'?'लोड है':'ready to study'}` : t.uploadPrompt}
+        </p>
+      </div>
+
+      {/* Stats grid */}
+      <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'16px', marginBottom:'28px'}}>
+        {stats.map((s,i) => (
+          <div key={i} className="stat-card surface-card" style={{padding:'22px'}}>
+            <div style={{width:'40px', height:'40px', borderRadius:'12px', background:s.bg, display:'flex', alignItems:'center', justifyContent:'center', fontSize:'20px', marginBottom:'12px'}}>{s.icon}</div>
+            <div style={{fontSize:'26px', fontWeight:'700', color:'var(--text)', fontVariantNumeric:'tabular-nums'}}>{s.value}</div>
+            <div style={{fontSize:'13px', color:'var(--subtext)', marginTop:'2px'}}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Overall progress bar */}
+      {prog.total > 0 && (
+        <div className="surface-card" style={{padding:'22px', marginBottom:'20px'}}>
+          <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'10px'}}>
+            <span style={{fontSize:'14px', fontWeight:'600', color:'var(--text)'}}>{t.overall}</span>
+            <span style={{fontFamily:'JetBrains Mono', fontSize:'16px', fontWeight:'700', color:'var(--accent)'}}>{pct}%</span>
+          </div>
+          <div className="progress-bar"><div className="progress-fill" style={{width:`${pct}%`}} /></div>
+          <div style={{fontSize:'12px', color:'var(--subtext)', marginTop:'8px'}}>{prog.correct} / {prog.total} {lang==='hi'?'सही':'correct'}</div>
+        </div>
+      )}
+
+      {/* Quick actions */}
+      <div className="surface-card" style={{padding:'22px'}}>
+        <div style={{fontSize:'14px', fontWeight:'600', color:'var(--text)', marginBottom:'14px'}}>🚀 {lang==='hi' ? 'त्वरित शुरुआत' : 'Quick Start'}</div>
+        {[
+          { icon:'📄', step:'01', text: lang==='hi' ? 'PDF अपलोड → AI सारांश पाएं' : 'Upload PDF → Get AI summary', page:'pdf' },
+          { icon:'💬', step:'02', text: lang==='hi' ? 'दस्तावेज़ के बारे में AI से पूछें' : 'Ask AI questions about content', page:'chat' },
+          { icon:'🧩', step:'03', text: lang==='hi' ? 'प्रश्नोत्तरी लें और प्रगति ट्रैक करें' : 'Take quiz & track progress', page:'quiz' },
+        ].map(item => (
+          <div key={item.page} onClick={() => setPage(item.page)}
+            style={{display:'flex', alignItems:'center', gap:'14px', padding:'12px', borderRadius:'12px', cursor:'pointer', marginBottom:'6px', transition:'all 0.2s', border:'1px solid transparent'}}
+            onMouseEnter={e=>{ e.currentTarget.style.background='var(--surface2)'; e.currentTarget.style.borderColor='var(--border)'; }}
+            onMouseLeave={e=>{ e.currentTarget.style.background='transparent'; e.currentTarget.style.borderColor='transparent'; }}>
+            <span style={{fontSize:'20px'}}>{item.icon}</span>
+            <span style={{fontFamily:'JetBrains Mono', fontSize:'11px', color:'var(--accent)', flexShrink:0}}>{item.step}</span>
+            <span style={{fontSize:'14px', color:'var(--subtext2)'}}>{item.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   PDF PAGE
+============================================================ */
+function PDFPage({ pdfText, setPdfText, pdfName, setPdfName, summary, setSummary, lang, t, dark, onLoaded }) {
+  const [loading, setLoading]   = useState(false);
+  const [topics, setTopics]     = useState([]);
+  const [over, setOver]         = useState(false);
+  const [progress, setProgress] = useState(0);
+  const fileRef                 = useRef();
+
+  const handle = async (file) => {
+    if (!file || file.type !== 'application/pdf') { alert('Please select a PDF file (.pdf)'); return; }
+    setLoading(true); setProgress(0);
+    const t1 = setInterval(() => setProgress(p => Math.min(p+8, 85)), 200);
+    try {
+      const txt = await extractPDF(file);
+      setPdfText(txt);
+      setPdfName(file.name);
+      setSummary(AI.summarize(txt, 6));
+      setTopics(AI.keyTopics(txt, 12));
+      clearInterval(t1); setProgress(100);
+      onLoaded();
+    } catch(e) {
+      clearInterval(t1);
+      alert('Error reading PDF: ' + e.message);
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div style={{padding:'40px 36px', animation:'fadeUp 0.4s ease'}}>
+      <h2 style={{fontSize:'24px', fontWeight:'700', color:'var(--text)', marginBottom:'24px', letterSpacing:'-0.3px'}}>{t.uploadPDF}</h2>
+
+      {/* Drop zone */}
+      <div className={`drop-zone ${over?'over':''}`}
+        style={{border:`2px dashed ${over||loading ? 'var(--accent)' : 'var(--border)'}`, borderRadius:'18px', padding:'48px 24px', textAlign:'center', cursor:'pointer', marginBottom:'24px', background: over ? 'rgba(99,102,241,0.06)' : 'var(--surface2)', transition:'all 0.25s'}}
+        onClick={() => fileRef.current.click()}
+        onDragOver={e=>{e.preventDefault();setOver(true);}}
+        onDragLeave={()=>setOver(false)}
+        onDrop={e=>{e.preventDefault();setOver(false);handle(e.dataTransfer.files[0]);}}>
+        <input ref={fileRef} type="file" accept=".pdf" style={{display:'none'}} onChange={e=>handle(e.target.files[0])} />
+        <div style={{fontSize:'48px', marginBottom:'14px'}}>{loading ? '⏳' : '📄'}</div>
+        {loading ? (
+          <>
+            <div style={{color:'var(--text)', fontWeight:'600', marginBottom:'12px'}}>{t.generating}</div>
+            <div style={{width:'200px', margin:'0 auto', height:'4px', background:'var(--border)', borderRadius:'2px', overflow:'hidden'}}>
+              <div style={{height:'100%', width:`${progress}%`, background:'linear-gradient(90deg,var(--accent),var(--accent2))', transition:'width 0.3s', borderRadius:'2px'}} />
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{color:'var(--text)', fontWeight:'600', fontSize:'16px', marginBottom:'6px'}}>{t.dropHere}</div>
+            <div style={{color:'var(--subtext)', fontSize:'13px'}}>{t.maxPages}</div>
+          </>
+        )}
+      </div>
+
+      {/* Results */}
+      {pdfText && !loading && (
+        <div style={{display:'flex', flexDirection:'column', gap:'16px', animation:'fadeUp 0.4s ease'}}>
+          {/* File info */}
+          <div style={{display:'flex', alignItems:'center', gap:'12px', padding:'14px 18px', background:'rgba(16,185,129,0.08)', border:'1px solid rgba(16,185,129,0.25)', borderRadius:'14px'}}>
+            <span style={{fontSize:'20px'}}>✅</span>
+            <div style={{flex:1}}>
+              <div style={{fontWeight:'600', fontSize:'14px', color:'#34d399'}}>{t.loaded}</div>
+              <div style={{fontSize:'12px', color:'var(--subtext)', fontFamily:'JetBrains Mono'}}>{pdfName}</div>
+            </div>
+            <span style={{fontFamily:'JetBrains Mono', fontSize:'11px', color:'var(--subtext)', background:'var(--surface2)', padding:'3px 8px', borderRadius:'6px', border:'1px solid var(--border)'}}>
+              ~{Math.round(pdfText.length/5)} words
+            </span>
+          </div>
+
+          {/* Summary */}
+          <div className="surface-card" style={{padding:'24px'}}>
+            <div style={{display:'flex', alignItems:'center', gap:'8px', marginBottom:'14px'}}>
+              <span style={{fontSize:'18px'}}>📝</span>
+              <h3 style={{fontWeight:'700', fontSize:'16px', color:'var(--text)'}}>{t.summary}</h3>
+              <span className="badge" style={{marginLeft:'auto', background:'rgba(99,102,241,0.12)', color:'var(--accent)', padding:'2px 8px', borderRadius:'6px', border:'1px solid rgba(99,102,241,0.2)'}}>AI</span>
+            </div>
+            <p style={{fontSize:'14px', lineHeight:'1.8', color:'var(--subtext2)'}}>{summary}</p>
+          </div>
+
+          {/* Key topics */}
+          <div className="surface-card" style={{padding:'24px'}}>
+            <div style={{display:'flex', alignItems:'center', gap:'8px', marginBottom:'14px'}}>
+              <span style={{fontSize:'18px'}}>🏷️</span>
+              <h3 style={{fontWeight:'700', fontSize:'16px', color:'var(--text)'}}>{t.keyTopics}</h3>
+            </div>
+            <div>{topics.map((tp,i) => <span key={i} className="tag">{tp}</span>)}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   CHAT PAGE
+============================================================ */
+function ChatPage({ pdfText, lang, t, dark }) {
+  const initMsg = lang==='hi'
+    ? 'नमस्ते! 🙏 मैं आपकी AI अध्ययन सहायक हूँ। PDF अपलोड करने के बाद दस्तावेज़ के बारे में कोई भी प्रश्न पूछें।'
+    : "Hello! 👋 I'm your AI study assistant. Upload a PDF and ask me anything about it!";
+
+  const [msgs, setMsgs]       = useState([{ role:'ai', text:initMsg }]);
+  const [input, setInput]     = useState('');
+  const [thinking, setThink]  = useState(false);
+  const [listening, setListen]= useState(false);
+  const endRef                = useRef();
+  const recogn               = useRef(null);
+
+  useEffect(() => endRef.current?.scrollIntoView({ behavior:'smooth' }), [msgs, thinking]);
+
+  const send = () => {
+    if (!input.trim() || thinking) return;
+    const q = input.trim();
+    setMsgs(m => [...m, { role:'user', text:q }]);
+    setInput('');
+    setThink(true);
+    setTimeout(() => {
+      setMsgs(m => [...m, { role:'ai', text: AI.answer(q, pdfText, lang) }]);
+      setThink(false);
+    }, 700 + Math.random()*500);
+  };
+
+  const toggleVoice = () => {
+    if (listening) { recogn.current?.stop(); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { alert('Voice input not supported in this browser. Try Chrome.'); return; }
+    const r = new SR();
+    r.lang = lang==='hi' ? 'hi-IN' : 'en-US';
+    r.onresult = e => { setInput(e.results[0][0].transcript); setListen(false); };
+    r.onend = () => setListen(false);
+    r.onerror = () => setListen(false);
+    recogn.current = r;
+    r.start();
+    setListen(true);
+  };
+
+  const Bubble = ({ msg }) => (
+    <div style={{display:'flex', justifyContent: msg.role==='user' ? 'flex-end' : 'flex-start', marginBottom:'14px', animation:'fadeUp 0.3s ease'}}>
+      {msg.role==='ai' && (
+        <div style={{width:'30px', height:'30px', borderRadius:'10px', background:'linear-gradient(135deg,#6366f1,#8b5cf6)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'14px', marginRight:'10px', flexShrink:0, alignSelf:'flex-end'}}>🤖</div>
+      )}
+      <div className="chat-bubble" style={{
+        padding:'12px 16px', borderRadius: msg.role==='user' ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+        fontSize:'14px', lineHeight:'1.7',
+        background: msg.role==='user' ? 'linear-gradient(135deg,#6366f1,#8b5cf6)' : 'var(--surface2)',
+        color: msg.role==='user' ? 'white' : 'var(--text)',
+        border: msg.role==='user' ? 'none' : '1px solid var(--border)',
+        boxShadow: msg.role==='user' ? '0 4px 14px rgba(99,102,241,0.3)' : 'none',
+      }}>{msg.text}</div>
+    </div>
+  );
+
+  return (
+    <div style={{padding:'32px 36px', height:'100vh', display:'flex', flexDirection:'column', animation:'fadeUp 0.4s ease'}}>
+      <h2 style={{fontSize:'24px', fontWeight:'700', color:'var(--text)', marginBottom:'20px', letterSpacing:'-0.3px', flexShrink:0}}>{t.chat}</h2>
+
+      {/* Message area */}
+      <div style={{flex:1, overflowY:'auto', background:'var(--surface)', border:'1px solid var(--border)', borderRadius:'18px', padding:'20px', marginBottom:'14px', minHeight:0}}>
+        {msgs.map((msg,i) => <Bubble key={i} msg={msg} />)}
+        {thinking && (
+          <div style={{display:'flex', alignItems:'center', gap:'10px', marginBottom:'14px', animation:'fadeUp 0.3s ease'}}>
+            <div style={{width:'30px', height:'30px', borderRadius:'10px', background:'linear-gradient(135deg,#6366f1,#8b5cf6)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'14px'}}>🤖</div>
+            <div style={{background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:'18px 18px 18px 4px', padding:'12px 18px', display:'flex', alignItems:'center', gap:'5px'}}>
+              <span style={{fontSize:'12px', color:'var(--subtext)'}}>{t.thinking}</span>
+              {[0,1,2].map(i => <div key={i} className="thinking-dot" style={{width:'5px', height:'5px', borderRadius:'50%', background:'var(--accent)'}} />)}
+            </div>
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {/* Input row */}
+      <div style={{display:'flex', gap:'10px', flexShrink:0}}>
+        <button onClick={toggleVoice} className={listening ? 'mic-active' : 'btn-ghost'}
+          style={{padding:'0 16px', borderRadius:'14px', border:'1px solid var(--border)', display:'flex', alignItems:'center', justifyContent:'center', gap:'6px', fontSize:'13px', fontWeight:'500', minWidth:'80px', flexShrink:0, height:'50px'}}>
+          <Icons.Mic />{listening ? t.stopVoice : t.startVoice}
+        </button>
+        <input value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==='Enter'&&send()}
+          placeholder={t.askQuestion}
+          style={{flex:1, background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:'14px', padding:'13px 18px', fontSize:'15px', color:'var(--text)', transition:'all 0.2s', height:'50px'}} />
+        <button onClick={send} disabled={!input.trim()||thinking} className="btn-primary"
+          style={{padding:'0 22px', borderRadius:'14px', display:'flex', alignItems:'center', gap:'8px', fontSize:'14px', fontWeight:'600', flexShrink:0, height:'50px'}}>
+          <Icons.Send />{t.send}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   QUIZ PAGE
+============================================================ */
+function QuizPage({ pdfText, lang, t, onDone }) {
+  const [quiz, setQuiz]     = useState([]);
+  const [cur, setCur]       = useState(0);
+  const [sel, setSel]       = useState(null);
+  const [score, setScore]   = useState(0);
+  const [done, setDone]     = useState(false);
+  const [gen, setGen]       = useState(false);
+
+  const generate = () => {
+    if (!pdfText) { alert(t.noPDF); return; }
+    setGen(true);
+    setTimeout(() => {
+      const q = AI.quiz(pdfText, 6);
+      if (!q.length) { alert(lang==='hi' ? 'पर्याप्त सामग्री नहीं मिली। बड़ा PDF आज़माएं।' : 'Not enough content. Try a larger PDF.'); setGen(false); return; }
+      setQuiz(q); setCur(0); setSel(null); setScore(0); setDone(false); setGen(false);
+    }, 1200);
+  };
+
+  const choose = (c) => {
+    if (sel !== null) return;
+    setSel(c);
+    if (c === quiz[cur].answer) setScore(s => s+1);
+  };
+
+  const next = () => {
+    const isLast = cur+1 >= quiz.length;
+    const finalScore = score + (sel===quiz[cur].answer ? 1:0);
+    if (isLast) { setDone(true); onDone(finalScore, quiz.length); }
+    else { setCur(c=>c+1); setSel(null); }
+  };
+
+  /* — Generate screen — */
+  if (!quiz.length) return (
+    <div style={{padding:'40px 36px', animation:'fadeUp 0.4s ease'}}>
+      <h2 style={{fontSize:'24px', fontWeight:'700', color:'var(--text)', marginBottom:'24px'}}>{t.quiz}</h2>
+      <div className="surface-card" style={{padding:'48px', textAlign:'center'}}>
+        <div style={{fontSize:'56px', marginBottom:'16px'}}>🧩</div>
+        <h3 style={{fontSize:'18px', fontWeight:'700', color:'var(--text)', marginBottom:'8px'}}>
+          {lang==='hi' ? 'AI प्रश्नोत्तरी' : 'AI-Generated Quiz'}
+        </h3>
+        <p style={{color:'var(--subtext)', marginBottom:'28px', fontSize:'14px', maxWidth:'340px', margin:'0 auto 28px'}}>
+          {lang==='hi' ? 'AI आपके PDF से fill-in-the-blank प्रश्न तैयार करेगा।' : 'AI generates fill-in-the-blank questions from your PDF content.'}
+        </p>
+        <button onClick={generate} disabled={gen||!pdfText} className="btn-primary"
+          style={{padding:'14px 32px', borderRadius:'14px', fontSize:'15px', fontWeight:'600'}}>
+          {gen ? <span style={{display:'flex', alignItems:'center', gap:'8px'}}><div style={{width:'16px', height:'16px', border:'2px solid rgba(255,255,255,0.3)', borderTopColor:'white', borderRadius:'50%', animation:'spin-slow 0.8s linear infinite'}} />{t.generating}</span> : t.generateQuiz}
+        </button>
+        {!pdfText && <p style={{color:'var(--red)', fontSize:'13px', marginTop:'14px'}}>⚠️ {t.noPDF}</p>}
+      </div>
+    </div>
+  );
+
+  /* — Done screen — */
+  if (done) {
+    const pct = Math.round(score/quiz.length*100);
+    const em  = pct>=80 ? '🏆' : pct>=60 ? '👍' : '📚';
+    const msg = pct>=80 ? (lang==='hi'?'शानदार!':'Excellent!') : pct>=60 ? (lang==='hi'?'अच्छा!':'Good job!') : (lang==='hi'?'और अभ्यास करें':'Keep practicing!');
+    return (
+      <div style={{padding:'40px 36px', animation:'fadeUp 0.4s ease'}}>
+        <div className="surface-card" style={{padding:'48px', textAlign:'center'}}>
+          <div style={{fontSize:'64px', marginBottom:'12px'}}>{em}</div>
+          <h3 style={{fontSize:'22px', fontWeight:'700', color:'var(--text)', marginBottom:'6px'}}>{t.quizComplete}</h3>
+          <p style={{color:'var(--subtext)', marginBottom:'20px'}}>{msg}</p>
+          <div style={{fontSize:'56px', fontWeight:'800', background:'linear-gradient(135deg,#6366f1,#8b5cf6)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', marginBottom:'6px'}}>{pct}%</div>
+          <p style={{color:'var(--subtext)', marginBottom:'30px', fontSize:'14px'}}>{score} / {quiz.length} {lang==='hi'?'सही':'correct'}</p>
+          <div style={{display:'flex', gap:'12px', justifyContent:'center'}}>
+            <button onClick={()=>{setQuiz([]);}} className="btn-primary" style={{padding:'13px 28px', borderRadius:'14px', fontWeight:'600'}}>{t.tryAgain}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* — Question screen — */
+  const q   = quiz[cur];
+  const pct = ((cur)/quiz.length)*100;
+  return (
+    <div style={{padding:'40px 36px', animation:'fadeUp 0.3s ease'}}>
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'20px'}}>
+        <h2 style={{fontSize:'20px', fontWeight:'700', color:'var(--text)'}}>{t.quiz}</h2>
+        <span style={{fontFamily:'JetBrains Mono', fontSize:'13px', color:'var(--accent)', background:'rgba(99,102,241,0.1)', padding:'4px 12px', borderRadius:'20px', border:'1px solid rgba(99,102,241,0.2)'}}>
+          {cur+1} / {quiz.length}
+        </span>
+      </div>
+      <div className="progress-bar" style={{marginBottom:'24px'}}><div className="progress-fill" style={{width:`${pct}%`}} /></div>
+
+      <div className="surface-card" style={{padding:'28px', marginBottom:'18px'}}>
+        <p style={{fontSize:'14px', color:'var(--subtext)', marginBottom:'8px', fontFamily:'JetBrains Mono'}}>{lang==='hi'?'रिक्त स्थान भरें':'Fill in the blank'}</p>
+        <p style={{fontSize:'17px', lineHeight:'1.7', color:'var(--text)', fontWeight:'500'}}>{q.q}</p>
+      </div>
+
+      <div style={{display:'flex', flexDirection:'column', gap:'10px', marginBottom:'16px'}}>
+        {q.choices.map((c,i) => {
+          let cls = 'quiz-btn';
+          if (sel !== null) {
+            if (c === q.answer) cls += ' reveal';
+            else if (c === sel) cls += ' wrong';
+          }
+          return (
+            <button key={i} onClick={() => choose(c)} disabled={sel!==null} className={cls}
+              style={{padding:'14px 18px', borderRadius:'14px', textAlign:'left', fontSize:'14px', fontWeight:'500', color:'var(--text)', background:'var(--surface2)', display:'flex', alignItems:'center', gap:'12px', width:'100%'}}>
+              <span style={{fontFamily:'JetBrains Mono', width:'24px', height:'24px', borderRadius:'8px', background:'var(--border)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'12px', flexShrink:0}}>{String.fromCharCode(65+i)}</span>
+              {c}
+              {sel!==null && c===q.answer && <span style={{marginLeft:'auto', color:'#10b981'}}>✓</span>}
+              {sel!==null && c===sel && c!==q.answer && <span style={{marginLeft:'auto', color:'#ef4444'}}>✗</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {sel !== null && (
+        <>
+          <div style={{padding:'12px 16px', borderRadius:'12px', fontSize:'13px', marginBottom:'14px', animation:'fadeUp 0.3s ease',
+            background: sel===q.answer ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)',
+            border: `1px solid ${sel===q.answer ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.25)'}`,
+            color: sel===q.answer ? '#34d399' : '#f87171'}}>
+            {sel===q.answer ? `✅ ${t.correct}` : `❌ ${t.wrong} — ${lang==='hi'?'सही उत्तर':'Answer'}: "${q.answer}"`}
+          </div>
+          <button onClick={next} className="btn-primary" style={{width:'100%', padding:'14px', borderRadius:'14px', fontWeight:'600', fontSize:'15px'}}>
+            {cur+1>=quiz.length ? (lang==='hi'?'परिणाम देखें':'See Results') : t.nextQuestion}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   PROGRESS PAGE
+============================================================ */
+function ProgressPage({ user, lang, t }) {
+  const prog = user.prog || { sessions:0, correct:0, total:0, pdfs:0 };
+  const pct  = prog.total > 0 ? Math.round(prog.correct/prog.total*100) : 0;
+
+  const stats = [
+    { icon:'📅', label:t.streak,  value:prog.sessions, color:'#6366f1', bg:'rgba(99,102,241,0.1)' },
+    { icon:'📄', label:t.pdfs,    value:prog.pdfs,     color:'#8b5cf6', bg:'rgba(139,92,246,0.1)' },
+    { icon:'✅', label:t.correct2,value:prog.correct,  color:'#10b981', bg:'rgba(16,185,129,0.1)' },
+    { icon:'❓', label:t.totalQ,  value:prog.total,    color:'#f59e0b', bg:'rgba(245,158,11,0.1)' },
+  ];
+
+  const bars = [
+    { label:lang==='hi'?'प्रश्नोत्तरी सटीकता':'Quiz Accuracy', val:pct, color:'#6366f1' },
+    { label:lang==='hi'?'दस्तावेज़ कवरेज':'Doc Coverage', val:Math.min(prog.pdfs*25, 100), color:'#8b5cf6' },
+    { label:lang==='hi'?'गतिविधि':'Activity', val:Math.min(prog.sessions*20, 100), color:'#10b981' },
+  ];
+
+  return (
+    <div style={{padding:'40px 36px', animation:'fadeUp 0.4s ease'}}>
+      <h2 style={{fontSize:'24px', fontWeight:'700', color:'var(--text)', marginBottom:'24px', letterSpacing:'-0.3px'}}>{t.progress}</h2>
+
+      {/* Accuracy hero */}
+      <div className="surface-card" style={{padding:'32px', textAlign:'center', marginBottom:'20px', background:'linear-gradient(135deg,rgba(99,102,241,0.06),rgba(139,92,246,0.06))'}}>
+        <p style={{fontSize:'14px', color:'var(--subtext)', marginBottom:'10px'}}>{t.overall}</p>
+        <div style={{fontSize:'64px', fontWeight:'800', background:'linear-gradient(135deg,#6366f1,#8b5cf6)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent'}}>{pct}%</div>
+        <div className="progress-bar" style={{maxWidth:'280px', margin:'16px auto 10px'}}><div className="progress-fill" style={{width:`${pct}%`}} /></div>
+        <p style={{fontSize:'13px', color:'var(--subtext)'}}>{prog.correct} / {prog.total} {lang==='hi'?'प्रश्न सही':'questions correct'}</p>
+      </div>
+
+      {/* Stats grid */}
+      <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'14px', marginBottom:'20px'}}>
+        {stats.map((s,i) => (
+          <div key={i} className="stat-card surface-card" style={{padding:'20px'}}>
+            <div style={{width:'36px', height:'36px', borderRadius:'10px', background:s.bg, display:'flex', alignItems:'center', justifyContent:'center', fontSize:'18px', marginBottom:'10px'}}>{s.icon}</div>
+            <div style={{fontSize:'24px', fontWeight:'700', color:'var(--text)', fontVariantNumeric:'tabular-nums'}}>{s.value}</div>
+            <div style={{fontSize:'13px', color:'var(--subtext)'}}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Skill bars */}
+      <div className="surface-card" style={{padding:'24px'}}>
+        <div style={{fontSize:'15px', fontWeight:'600', color:'var(--text)', marginBottom:'18px'}}>📊 {lang==='hi'?'कौशल विश्लेषण':'Skill Breakdown'}</div>
+        {bars.map((b,i) => (
+          <div key={i} style={{marginBottom:'16px'}}>
+            <div style={{display:'flex', justifyContent:'space-between', marginBottom:'7px'}}>
+              <span style={{fontSize:'13px', color:'var(--subtext2)'}}>{b.label}</span>
+              <span style={{fontFamily:'JetBrains Mono', fontSize:'13px', color:b.color, fontWeight:'600'}}>{b.val}%</span>
+            </div>
+            <div className="progress-bar" style={{height:'8px', borderRadius:'4px'}}>
+              <div style={{height:'100%', width:`${b.val}%`, borderRadius:'4px', background:b.color, transition:'width 0.8s ease'}} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {prog.sessions === 0 && (
+        <div style={{textAlign:'center', padding:'24px', color:'var(--subtext)', fontSize:'14px', marginTop:'14px'}}>{t.noActivity}</div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   ROOT APP
+============================================================ */
+function App() {
+  const [user, setUser]     = useState(() => Auth.me());
+  const [dark, setDark]     = useState(() => localStorage.getItem('ssa_dark') !== 'false');
+  const [lang, setLang]     = useState(() => localStorage.getItem('ssa_lang') || 'en');
+  const [page, setPage]     = useState('dashboard');
+  const [pdfText, setPDFTxt]= useState('');
+  const [pdfName, setPDFNm] = useState('');
+  const [summary, setSum]   = useState('');
+
+  const t = T[lang];
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('light', !dark);
+    localStorage.setItem('ssa_dark', dark);
+  }, [dark]);
+  useEffect(() => localStorage.setItem('ssa_lang', lang), [lang]);
+
+  const saveUser = (updated) => {
+    setUser(updated);
+    Auth.updateProgress(updated.username, updated.prog);
+  };
+
+  const handleLogin    = (u)    => setUser(u);
+  const handleLogout   = ()     => { Auth.logout(); setUser(null); };
+
+  const handlePDFLoad  = () => {
+    const prog = { ...(user.prog||{sessions:0,correct:0,total:0,pdfs:0}), pdfs:(user.prog?.pdfs||0)+1 };
+    saveUser({ ...user, prog });
+  };
+
+  const handleQuizDone = (correct, total) => {
+    const p = user.prog || { sessions:0, correct:0, total:0, pdfs:0 };
+    const prog = { ...p, sessions:p.sessions+1, correct:p.correct+correct, total:p.total+total };
+    saveUser({ ...user, prog });
+  };
+
+  if (!user) return <LoginPage onLogin={handleLogin} />;
+
+  const pages = {
+    dashboard: <Dashboard user={user} pdfText={pdfText} pdfName={pdfName} lang={lang} t={t} setPage={setPage} />,
+    pdf:       <PDFPage pdfText={pdfText} setPdfText={setPDFTxt} pdfName={pdfName} setPdfName={setPDFNm} summary={summary} setSummary={setSum} lang={lang} t={t} dark={dark} onLoaded={handlePDFLoad} />,
+    chat:      <ChatPage pdfText={pdfText} lang={lang} t={t} dark={dark} />,
+    quiz:      <QuizPage pdfText={pdfText} lang={lang} t={t} onDone={handleQuizDone} />,
+    progress:  <ProgressPage user={user} lang={lang} t={t} />,
+  };
+
+  return (
+    <div style={{display:'flex', background:'var(--bg)', minHeight:'100vh'}}>
+      <Sidebar page={page} setPage={setPage} user={user} onLogout={handleLogout}
+        dark={dark} setDark={setDark} lang={lang} setLang={setLang} t={t} />
+      <main style={{marginLeft:'240px', flex:1, overflowY:'auto', minHeight:'100vh'}}>
+        {pages[page]}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
